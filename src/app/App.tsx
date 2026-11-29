@@ -14,16 +14,15 @@ export function App() {
   }
 
   return (
-    <>
+    // [E7-D6-T1]: Share workspace state across the entire app
+    <BookmarkProvider>
       <AppHeader />
 
       <main className="app-main">
-        <BookmarkProvider>
-          <CurrentPage onNavigate={navigateTo} />
-        </BookmarkProvider>
+        <CurrentPage onNavigate={navigateTo} />
       </main>
 
       <AppFooter />
-    </>
+    </BookmarkProvider>
   );
 }

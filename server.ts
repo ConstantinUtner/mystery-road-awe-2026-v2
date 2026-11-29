@@ -104,6 +104,25 @@ function sendWorkspaceState(socket: WebSocket) {
   socket.send(JSON.stringify(message));
 }
 
+// [E7-D6-T1]: Add or remove a shared bookmark
+function toggleBookmark(evidenceId: string) {
+  if (workspace.bookmarks.has(evidenceId)) {
+    workspace.bookmarks.delete(evidenceId);
+  } else {
+    workspace.bookmarks.add(evidenceId);
+  }
+}
+
+// [E7-D6-T1]: Broadcast updated bookmarks to all workspace clients
+function broadcastWorkspaceState() {
+  const message: ServerMessage = {
+    type: "bookmarks-updated",
+    bookmarks: [...workspace.bookmarks],
+  };
+
+  broadcastToWorkspace(message);
+}
+
 wss.on("connection", (socket) => {
   console.log("WebSocket: open");
 
@@ -135,6 +154,12 @@ wss.on("connection", (socket) => {
       // [E7-D5-T1]: Return the current workspace state on request
       if (message.type === "request-state") {
         sendWorkspaceState(socket);
+      }
+
+      // [E7-D6-T1]: Process bookmark toggle and broadcast new state
+      if (message.type === "toggle-bookmark") {
+        toggleBookmark(message.evidenceId);
+        broadcastWorkspaceState();
       }
     } catch {
       console.error("Invalid JSON message");
