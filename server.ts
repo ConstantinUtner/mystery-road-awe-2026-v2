@@ -56,8 +56,11 @@ const server = app.listen(port, "127.0.0.1", () => {
 // [E7-D2-T1]: Attach WebSocket server to HTTP server
 const wss = new WebSocketServer({ server });
 
-// [E7-D3-T1]: Store connected clients and their display names
-const participants = new Map<WebSocket, string>();
+// [E7-D5-T1]: Store shared workspace state and session connections
+const workspace = {
+  bookmarks: new Set<string>(),
+  connections: new Map<WebSocket, string>(),
+};
 
 // [E7-D3-T1]: Generate a unique random display name
 function generateDisplayName(): string {
@@ -66,31 +69,47 @@ function generateDisplayName(): string {
   do {
     const number = Math.floor(Math.random() * 10000);
     displayName = `Investigator-${number}`;
-  } while ([...participants.values()].includes(displayName));
+    // [E7-D5-T1]: Check names within the workspace session
+  } while ([...workspace.connections.values()].includes(displayName));
 
   return displayName;
 }
 
-// [E7-D4-T1]: Broadcast typed presence message
-function broadcastParticipants() {
-  const message: ServerMessage = {
-    type: "presence-updated",
-    names: [...participants.values()],
-  };
-
-  for (const client of wss.clients) {
+// [E7-D5-T1]: Broadcast a message to all workspace connections
+function broadcastToWorkspace(message: ServerMessage) {
+  for (const client of workspace.connections.keys()) {
     if (client.readyState === WebSocket.OPEN) {
       client.send(JSON.stringify(message));
     }
   }
 }
 
+// [E7-D5-T1]: Broadcast the current workspace participants
+function broadcastParticipants() {
+  const message: ServerMessage = {
+    type: "presence-updated",
+    names: [...workspace.connections.values()],
+  };
+
+  broadcastToWorkspace(message);
+}
+
+// [E7-D5-T1]: Send the current workspace state to one client
+function sendWorkspaceState(socket: WebSocket) {
+  const message: ServerMessage = {
+    type: "workspace-state",
+    bookmarks: [...workspace.bookmarks],
+  };
+
+  socket.send(JSON.stringify(message));
+}
+
 wss.on("connection", (socket) => {
   console.log("WebSocket: open");
 
-  // [E7-D3-T1]: Assign and store a display name
+  // [E7-D5-T1]: Add client to the workspace session
   const displayName = generateDisplayName();
-  participants.set(socket, displayName);
+  workspace.connections.set(socket, displayName);
 
   // [E7-D4-T1]: Send typed welcome message
   const welcomeMessage: ServerMessage = {
@@ -99,6 +118,9 @@ wss.on("connection", (socket) => {
   };
 
   socket.send(JSON.stringify(welcomeMessage));
+
+  // [E7-D5-T1]: Send initial workspace state to the new client
+  sendWorkspaceState(socket);
 
   // [E7-D3-T1]: Update all connected clients
   broadcastParticipants();
@@ -109,6 +131,11 @@ wss.on("connection", (socket) => {
       const message: ClientMessage = JSON.parse(rawMessage.toString());
 
       console.log("WebSocket: message", message);
+
+      // [E7-D5-T1]: Return the current workspace state on request
+      if (message.type === "request-state") {
+        sendWorkspaceState(socket);
+      }
     } catch {
       console.error("Invalid JSON message");
     }
@@ -117,8 +144,8 @@ wss.on("connection", (socket) => {
   socket.on("close", () => {
     console.log("WebSocket: close");
 
-    // [E7-D3-T1]: Remove disconnected client
-    participants.delete(socket);
+    // [E7-D5-T1]: Remove client from the workspace session
+    workspace.connections.delete(socket);
 
     // [E7-D3-T1]: Broadcast updated participant list
     broadcastParticipants();
