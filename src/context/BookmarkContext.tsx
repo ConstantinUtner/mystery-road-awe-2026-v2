@@ -65,6 +65,12 @@ export function BookmarkProvider({ children }: BookmarkProviderProps) {
       socket.onmessage = (event) => {
         const message: ServerMessage = JSON.parse(event.data);
 
+        // [E7-D9-T1]: Handle server validation errors
+        if (message.type === "error") {
+          console.error(message.message);
+          return;
+        }
+
         console.log("WebSocket: message", message);
 
         if (message.type === "welcome") {

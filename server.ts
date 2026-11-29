@@ -4,6 +4,8 @@ import type { Request, Response, NextFunction } from "express";
 import { WebSocket, WebSocketServer } from "ws";
 // [E7-D4-T1]: Import shared message protocol
 import type { ClientMessage, ServerMessage } from "./shared/protocol";
+// [E7-D9-T1]: Import evidence data for bookmark validation
+import evidence from "./public/data/evidence.json";
 
 const app = express();
 const port = 3001;
@@ -124,6 +126,16 @@ function broadcastWorkspaceState() {
   broadcastToWorkspace(message);
 }
 
+// [E7-D9-T1]: Send an error message to the requesting client
+function sendError(socket: WebSocket, error: string) {
+  const message: ServerMessage = {
+    type: "error",
+    message: error,
+  };
+
+  socket.send(JSON.stringify(message));
+}
+
 wss.on("connection", (socket) => {
   console.log("WebSocket: open");
 
@@ -147,23 +159,56 @@ wss.on("connection", (socket) => {
 
   // [E7-D4-T1]: Receive typed client messages
   socket.on("message", (rawMessage) => {
+    let message: ClientMessage;
+
+    // [E7-D9-T1]: Reject malformed JSON
     try {
-      const message: ClientMessage = JSON.parse(rawMessage.toString());
-
-      console.log("WebSocket: message", message);
-
-      // [E7-D5-T1]: Return the current workspace state on request
-      if (message.type === "request-state") {
-        sendWorkspaceState(socket);
-      }
-
-      // [E7-D6-T1]: Process bookmark toggle and broadcast new state
-      if (message.type === "toggle-bookmark") {
-        toggleBookmark(message.evidenceId);
-        broadcastWorkspaceState();
-      }
+      message = JSON.parse(rawMessage.toString());
     } catch {
-      console.error("Invalid JSON message");
+      sendError(socket, "Invalid JSON");
+      return;
+    }
+
+    // [E7-D9-T1]: Reject invalid message structures
+    if (!message || typeof message !== "object") {
+      sendError(socket, "Invalid message format");
+      return;
+    }
+
+    // [E7-D9-T1]: Reject unknown message types
+    if (
+      message.type !== "request-state" &&
+      message.type !== "toggle-bookmark"
+    ) {
+      sendError(socket, "Unknown message type");
+      return;
+    }
+
+    // [E7-D5-T1]: Return the current workspace state on request
+    if (message.type === "request-state") {
+      sendWorkspaceState(socket);
+    }
+
+    // [E7-D6-T1]: Process bookmark toggle and broadcast new state
+    if (message.type === "toggle-bookmark") {
+      // [E7-D9-T1]: Validate evidence ID type
+      if (typeof message.evidenceId !== "string") {
+        sendError(socket, "Invalid evidence ID");
+        return;
+      }
+
+      // [E7-D9-T1]: Check if evidence exists in the case data
+      const evidenceExists = evidence.some(
+        (item) => item.id === message.evidenceId,
+      );
+
+      if (!evidenceExists) {
+        sendError(socket, "Unknown evidence ID");
+        return;
+      }
+
+      toggleBookmark(message.evidenceId);
+      broadcastWorkspaceState();
     }
   });
 
