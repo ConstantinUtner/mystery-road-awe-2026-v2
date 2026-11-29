@@ -5,9 +5,6 @@ import { AppFooter } from "../components/layout/AppFooter";
 import { CurrentPage } from "./CurrentPage";
 import { BookmarkProvider } from "../context/BookmarkContext";
 
-// [E7-D2-T1]: Import WebSocket connection status
-import { ConnectionStatus } from "../components/layout/ConnectionStatus";
-
 export function App() {
   const navigate = useNavigate();
 
@@ -19,9 +16,6 @@ export function App() {
   return (
     <>
       <AppHeader />
-
-      {/* [E7-D2-T1]: Display WebSocket connection status */}
-      <ConnectionStatus />
 
       <main className="app-main">
         <BookmarkProvider>

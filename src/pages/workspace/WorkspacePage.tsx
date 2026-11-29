@@ -5,6 +5,9 @@ import { PersonalNotesSection } from "./components/PersonalNotesSection";
 import { HypothesisDraftForm } from "./components/HypothesisDraftForm";
 import { useBookmarks } from "../../context/BookmarkContext";
 
+// [E7-D3-T1]: Import connection and presence component
+import { ConnectionStatus } from "../../components/layout/ConnectionStatus";
+
 type WorkspacePageProps = {
   evidence: Evidence[];
   people: Person[];
@@ -21,6 +24,10 @@ export function WorkspacePage({ evidence, people }: WorkspacePageProps) {
   return (
     <section>
       <h2>Investigator Workspace</h2>
+
+      {/* [E7-D3-T1]: Display identity and online participants */}
+      <ConnectionStatus />
+
       <div className="workspace-grid">
         <BookmarkedEvidenceSection evidence={bookmarkedEvidence} />
 
