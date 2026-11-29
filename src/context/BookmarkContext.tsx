@@ -4,10 +4,13 @@ import type { ReactNode } from "react";
 // [E7-D6-T1]: Import shared message protocol
 import type { ClientMessage, ServerMessage } from "../../shared/protocol";
 
+// [E7-D8-T1]: Define possible connection states
+type ConnectionState = "Live" | "Disconnected" | "Reconnecting…";
+
 type BookmarkContextValue = {
   bookmarkIds: string[];
   toggleBookmark: (evidenceId: string) => void;
-  status: string;
+  status: ConnectionState;
   displayName: string;
   participants: string[];
 };
@@ -24,7 +27,8 @@ export function BookmarkProvider({ children }: BookmarkProviderProps) {
   // [E7-D6-T1]: Store server-provided bookmarks
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([]);
 
-  const [status, setStatus] = useState("Connecting");
+  // [E7-D8-T1]: Track the current connection state
+  const [status, setStatus] = useState<ConnectionState>("Disconnected");
   const [displayName, setDisplayName] = useState("");
   const [participants, setParticipants] = useState<string[]>([]);
 
@@ -32,56 +36,95 @@ export function BookmarkProvider({ children }: BookmarkProviderProps) {
   const socketRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    // [E7-D6-T1]: Create a shared WebSocket connection
-    const socket = new WebSocket("ws://127.0.0.1:3001");
+    // [E7-D8-T1]: Track whether a reconnect was already attempted
+    let reconnectAttempted = false;
 
-    socketRef.current = socket;
+    // [E7-D8-T1]: Store the reconnect timer
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
-    socket.onopen = () => {
-      setStatus("Connected");
-    };
+    // [E7-D8-T1]: Create a reusable connection function
+    function connect() {
+      const socket = new WebSocket("ws://127.0.0.1:3001");
 
-    socket.onmessage = (event) => {
-      const message: ServerMessage = JSON.parse(event.data);
+      socketRef.current = socket;
 
-      console.log("WebSocket: message", message);
+      socket.onopen = () => {
+        setStatus("Live");
 
-      if (message.type === "welcome") {
-        setDisplayName(message.name);
-      }
+        // [E7-D8-T1]: Allow another attempt after a future connection loss
+        reconnectAttempted = false;
 
-      if (message.type === "presence-updated") {
-        setParticipants(message.names);
-      }
+        // [E7-D8-T1]: Request the latest workspace state
+        const message: ClientMessage = {
+          type: "request-state",
+        };
 
-      // [E7-D6-T1]: Synchronize bookmarks with the server state
-      // [E7-D7-T1]: Use the latest server state as the source of truth
-      if (
-        message.type === "workspace-state" ||
-        message.type === "bookmarks-updated"
-      ) {
-        setBookmarkIds(message.bookmarks);
-      }
-    };
+        socket.send(JSON.stringify(message));
+      };
 
-    socket.onclose = () => {
-      setStatus("Disconnected");
-      setDisplayName("");
-      setParticipants([]);
-    };
+      socket.onmessage = (event) => {
+        const message: ServerMessage = JSON.parse(event.data);
 
-    socket.onerror = () => {
-      setStatus("Error");
-    };
+        console.log("WebSocket: message", message);
+
+        if (message.type === "welcome") {
+          setDisplayName(message.name);
+        }
+
+        if (message.type === "presence-updated") {
+          setParticipants(message.names);
+        }
+
+        // [E7-D7-T1]: Use the latest server state as the source of truth
+        if (
+          message.type === "workspace-state" ||
+          message.type === "bookmarks-updated"
+        ) {
+          setBookmarkIds(message.bookmarks);
+        }
+      };
+
+      socket.onclose = () => {
+        setDisplayName("");
+        setParticipants([]);
+
+        // [E7-D8-T1]: Attempt one automatic reconnect
+        if (!reconnectAttempted) {
+          reconnectAttempted = true;
+          setStatus("Reconnecting…");
+
+          reconnectTimer = setTimeout(() => {
+            connect();
+          }, 2000);
+        } else {
+          setStatus("Disconnected");
+        }
+      };
+
+      // [E7-D8-T1]: Log errors and let onclose handle reconnecting
+      socket.onerror = (error) => {
+        console.error("WebSocket error", error);
+      };
+    }
+
+    // [E7-D8-T1]: Establish the initial connection
+    connect();
 
     return () => {
-      // [E7-D6-T1]: Clean up the WebSocket connection
-      socket.onopen = null;
-      socket.onmessage = null;
-      socket.onclose = null;
-      socket.onerror = null;
+      // [E7-D8-T1]: Cancel any pending reconnect
+      clearTimeout(reconnectTimer);
 
-      socket.close();
+      const socket = socketRef.current;
+
+      if (socket) {
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onclose = null;
+        socket.onerror = null;
+
+        socket.close();
+      }
+
       socketRef.current = null;
     };
   }, []);
@@ -90,6 +133,7 @@ export function BookmarkProvider({ children }: BookmarkProviderProps) {
   function toggleBookmark(evidenceId: string) {
     const socket = socketRef.current;
 
+    // [E7-D8-T1]: Prevent bookmark changes while disconnected
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return;
     }

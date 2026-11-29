@@ -6,7 +6,8 @@ export function ConnectionStatus() {
 
   return (
     <div>
-      <p>WebSocket: {status}</p>
+      {/* [E7-D8-T1]: Display the current connection state */}
+      <p role="status">WebSocket: {status}</p>
 
       <p>You: {displayName || "Not connected"}</p>
 
