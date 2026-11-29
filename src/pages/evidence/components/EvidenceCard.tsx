@@ -12,16 +12,16 @@ type EvidenceCardProps = {
 export function EvidenceCard({ evidence }: EvidenceCardProps) {
   const { bookmarkIds, toggleBookmark } = useBookmarks();
 
+  // [E7-D7-T1]: Derive bookmark status from the server-provided state
+  const isBookmarked = bookmarkIds.includes(evidence.id);
+
   function handleBookmarkClick() {
     toggleBookmark(evidence.id);
   }
 
   return (
     <article className="evidence-card">
-      <BookmarkButton
-        active={bookmarkIds.includes(evidence.id)}
-        onToggle={handleBookmarkClick}
-      />
+      <BookmarkButton active={isBookmarked} onToggle={handleBookmarkClick} />
       <h3>{evidence.title}</h3>
       <div className="evidence-meta">
         {evidence.id} · {evidence.type} · {formatDate(evidence.timestamp)}

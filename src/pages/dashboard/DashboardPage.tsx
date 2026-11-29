@@ -25,6 +25,8 @@ export function DashboardPage({ data, onNavigate }: DashboardPageProps) {
   const reviewedCount = data.evidence.filter(
     (item) => item.status.toLowerCase() === "reviewed",
   ).length;
+
+  // [E7-D7-T1]: Derive bookmark count from the server state
   const bookmarkedCount = data.evidence.filter((item) =>
     bookmarkIds.includes(item.id),
   ).length;

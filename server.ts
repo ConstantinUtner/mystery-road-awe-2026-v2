@@ -105,6 +105,7 @@ function sendWorkspaceState(socket: WebSocket) {
 }
 
 // [E7-D6-T1]: Add or remove a shared bookmark
+// [E7-D7-T1]: Each bookmark is either present or absent
 function toggleBookmark(evidenceId: string) {
   if (workspace.bookmarks.has(evidenceId)) {
     workspace.bookmarks.delete(evidenceId);

@@ -15,6 +15,8 @@ type WorkspacePageProps = {
 
 export function WorkspacePage({ evidence, people }: WorkspacePageProps) {
   const { bookmarkIds } = useBookmarks();
+
+  // [E7-D7-T1]: Derive bookmarked evidence from the server state
   const bookmarkedEvidence = evidence.filter((item) =>
     bookmarkIds.includes(item.id),
   );

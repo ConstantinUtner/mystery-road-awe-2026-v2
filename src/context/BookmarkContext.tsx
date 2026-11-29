@@ -55,6 +55,7 @@ export function BookmarkProvider({ children }: BookmarkProviderProps) {
       }
 
       // [E7-D6-T1]: Synchronize bookmarks with the server state
+      // [E7-D7-T1]: Use the latest server state as the source of truth
       if (
         message.type === "workspace-state" ||
         message.type === "bookmarks-updated"
