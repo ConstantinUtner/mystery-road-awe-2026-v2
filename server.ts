@@ -1,10 +1,15 @@
 import express from "express";
+import type { Request, Response, NextFunction } from "express";
 
 const app = express();
 const port = 3001;
 const dataDirectory = `${import.meta.dirname}/public/data`;
 
-async function simulateApiConditions(req, res, next) {
+async function simulateApiConditions(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   const delay = Number(req.query.delay ?? 0);
 
   if (delay > 0 && delay <= 5000) {
@@ -12,7 +17,8 @@ async function simulateApiConditions(req, res, next) {
   }
 
   if (req.query.error === "true") {
-    return res.status(500).json({ message: "Simulierter Serverfehler" });
+    res.status(500).json({ message: "Simulierter Serverfehler" });
+    return;
   }
 
   next();
