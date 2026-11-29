@@ -2,6 +2,8 @@ import express from "express";
 import type { Request, Response, NextFunction } from "express";
 // [E7-D2-T1]: Import WebSocket server library
 import { WebSocket, WebSocketServer } from "ws";
+// [E7-D4-T1]: Import shared message protocol
+import type { ClientMessage, ServerMessage } from "./shared/protocol";
 
 const app = express();
 const port = 3001;
@@ -69,16 +71,16 @@ function generateDisplayName(): string {
   return displayName;
 }
 
-// [E7-D3-T1]: Broadcast connected names to all clients
+// [E7-D4-T1]: Broadcast typed presence message
 function broadcastParticipants() {
-  const message = JSON.stringify({
-    type: "presence",
-    participants: [...participants.values()],
-  });
+  const message: ServerMessage = {
+    type: "presence-updated",
+    names: [...participants.values()],
+  };
 
   for (const client of wss.clients) {
     if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
+      client.send(JSON.stringify(message));
     }
   }
 }
@@ -90,19 +92,26 @@ wss.on("connection", (socket) => {
   const displayName = generateDisplayName();
   participants.set(socket, displayName);
 
-  // [E7-D3-T1]: Send the assigned name to the new client
-  socket.send(
-    JSON.stringify({
-      type: "identity",
-      displayName,
-    }),
-  );
+  // [E7-D4-T1]: Send typed welcome message
+  const welcomeMessage: ServerMessage = {
+    type: "welcome",
+    name: displayName,
+  };
+
+  socket.send(JSON.stringify(welcomeMessage));
 
   // [E7-D3-T1]: Update all connected clients
   broadcastParticipants();
 
-  socket.on("message", (message) => {
-    console.log("WebSocket: message", message.toString());
+  // [E7-D4-T1]: Receive typed client messages
+  socket.on("message", (rawMessage) => {
+    try {
+      const message: ClientMessage = JSON.parse(rawMessage.toString());
+
+      console.log("WebSocket: message", message);
+    } catch {
+      console.error("Invalid JSON message");
+    }
   });
 
   socket.on("close", () => {

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+// [E7-D4-T1]: Import shared server message protocol
+import type { ServerMessage } from "../../../shared/protocol";
 
 export function ConnectionStatus() {
   const [status, setStatus] = useState("Connecting");
@@ -17,20 +19,18 @@ export function ConnectionStatus() {
       setStatus("Connected");
     };
 
+    // [E7-D4-T1]: Handle typed server messages
     socket.onmessage = (event) => {
-      console.log("WebSocket: message", event.data);
+      const message: ServerMessage = JSON.parse(event.data);
 
-      // [E7-D3-T1]: Parse incoming JSON message
-      const message = JSON.parse(event.data);
+      console.log("WebSocket: message", message);
 
-      // [E7-D3-T1]: Update own display name
-      if (message.type === "identity") {
-        setDisplayName(message.displayName);
+      if (message.type === "welcome") {
+        setDisplayName(message.name);
       }
 
-      // [E7-D3-T1]: Update connected participants
-      if (message.type === "presence") {
-        setParticipants(message.participants);
+      if (message.type === "presence-updated") {
+        setParticipants(message.names);
       }
     };
 
